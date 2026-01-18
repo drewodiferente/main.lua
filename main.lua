@@ -1,138 +1,105 @@
--- Tsunami de Brainrots | Mobile Script | No Key
--- By ChatGPT 😎
+-- Tsunami Brainrots | HUB V2 | Mobile | No Key
+-- Inspired by Maru Hub (UI + Logic)
+
+if getgenv().BrainrotHubLoaded then return end
+getgenv().BrainrotHubLoaded = true
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local UIS = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
-local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
-local Humanoid = Character:WaitForChild("Humanoid")
 
--- Atualizar character ao morrer
-LocalPlayer.CharacterAdded:Connect(function(char)
-    Character = char
-    HumanoidRootPart = char:WaitForChild("HumanoidRootPart")
-    Humanoid = char:WaitForChild("Humanoid")
-end)
+local function getChar()
+    return LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+end
 
--- GUI
-local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
-ScreenGui.Name = "BrainrotTsunamiHub"
+-- === UI LIB (leve, mobile) ===
+local Gui = Instance.new("ScreenGui", game.CoreGui)
+Gui.Name = "BrainrotHubV2"
 
-local Frame = Instance.new("Frame", ScreenGui)
-Frame.Size = UDim2.new(0, 260, 0, 330)
-Frame.Position = UDim2.new(0.5, -130, 0.5, -165)
-Frame.BackgroundColor3 = Color3.fromRGB(25,25,25)
-Frame.BorderSizePixel = 0
-Frame.Active = true
-Frame.Draggable = true
+local Main = Instance.new("Frame", Gui)
+Main.Size = UDim2.fromScale(0.45,0.55)
+Main.Position = UDim2.fromScale(0.275,0.22)
+Main.BackgroundColor3 = Color3.fromRGB(20,20,20)
+Main.Active, Main.Draggable = true, true
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0,14)
 
-local UICorner = Instance.new("UICorner", Frame)
-UICorner.CornerRadius = UDim.new(0,12)
+local Title = Instance.new("TextLabel", Main)
+Title.Size = UDim2.new(1,0,0,45)
+Title.Text = "🌊 Brainrot Hub V2"
+Title.TextColor3 = Color3.new(1,1,1)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.BackgroundTransparency = 1
 
-local UIList = Instance.new("UIListLayout", Frame)
+local Content = Instance.new("Frame", Main)
+Content.Position = UDim2.new(0,0,0,50)
+Content.Size = UDim2.new(1,0,1,-55)
+Content.BackgroundTransparency = 1
+
+local UIList = Instance.new("UIListLayout", Content)
 UIList.Padding = UDim.new(0,8)
 
-local function createButton(text, callback)
-    local btn = Instance.new("TextButton", Frame)
-    btn.Size = UDim2.new(1, -20, 0, 40)
-    btn.Position = UDim2.new(0,10,0,0)
-    btn.Text = text
-    btn.TextColor3 = Color3.new(1,1,1)
-    btn.BackgroundColor3 = Color3.fromRGB(40,40,40)
-    btn.BorderSizePixel = 0
-    btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 14
-    Instance.new("UICorner", btn).CornerRadius = UDim.new(0,10)
+local function toggleBtn(txt, callback)
+    local b = Instance.new("TextButton", Content)
+    b.Size = UDim2.new(1,-20,0,42)
+    b.Position = UDim2.new(0,10,0,0)
+    b.Text = txt.." [OFF]"
+    b.Font = Enum.Font.Gotham
+    b.TextSize = 14
+    b.TextColor3 = Color3.new(1,1,1)
+    b.BackgroundColor3 = Color3.fromRGB(35,35,35)
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0,10)
 
-    btn.MouseButton1Click:Connect(callback)
-    return btn
+    local state = false
+    b.MouseButton1Click:Connect(function()
+        state = not state
+        b.Text = txt.." ["..(state and "ON" or "OFF").."]"
+        callback(state)
+    end)
 end
 
--- Variáveis
-local AutoSafe = false
-local Fly = false
-local NoClip = false
-local AntiKB = false
+-- === FUNÇÕES REAIS ===
+local AutoWin = false
+local HoverHeight = 300
+local HoverConn
 
--- Funções
-local function getHighestPart()
-    local highest
-    for _,v in pairs(workspace:GetDescendants()) do
-        if v:IsA("BasePart") and v.Position.Y > 50 then
-            if not highest or v.Position.Y > highest.Position.Y then
-                highest = v
-            end
-        end
-    end
-    return highest
-end
-
--- Botões
-createButton("🌊 Auto Sobreviver [ON/OFF]", function()
-    AutoSafe = not AutoSafe
-end)
-
-createButton("📍 Teleport Lugar Alto", function()
-    local part = getHighestPart()
-    if part then
-        HumanoidRootPart.CFrame = part.CFrame + Vector3.new(0,5,0)
-    end
-end)
-
-createButton("⚡ Speed Boost", function()
-    Humanoid.WalkSpeed = 60
-end)
-
-createButton("🦘 Jump Boost", function()
-    Humanoid.JumpPower = 120
-end)
-
-createButton("🕊️ Fly [ON/OFF]", function()
-    Fly = not Fly
-    if Fly then
-        local bv = Instance.new("BodyVelocity", HumanoidRootPart)
-        bv.Name = "FlyVelocity"
-        bv.MaxForce = Vector3.new(9e9,9e9,9e9)
-        RunService.RenderStepped:Connect(function()
-            if Fly and bv then
-                bv.Velocity = HumanoidRootPart.CFrame.LookVector * 60
+toggleBtn("Auto Win (Hover Seguro)", function(v)
+    AutoWin = v
+    if v then
+        HoverConn = RunService.Stepped:Connect(function()
+            local char = getChar()
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                hrp.AssemblyLinearVelocity = Vector3.zero
+                hrp.CFrame = CFrame.new(hrp.Position.X, HoverHeight, hrp.Position.Z)
             end
         end)
     else
-        if HumanoidRootPart:FindFirstChild("FlyVelocity") then
-            HumanoidRootPart.FlyVelocity:Destroy()
-        end
+        if HoverConn then HoverConn:Disconnect() end
     end
 end)
 
-createButton("🚪 No Clip [ON/OFF]", function()
-    NoClip = not NoClip
-end)
-
-createButton("🛡️ Anti Knockback [ON/OFF]", function()
-    AntiKB = not AntiKB
-end)
-
--- Loops
-RunService.Stepped:Connect(function()
-    if NoClip then
-        for _,v in pairs(Character:GetDescendants()) do
-            if v:IsA("BasePart") then
-                v.CanCollide = false
+toggleBtn("Anti Knockback REAL", function(v)
+    RunService.Stepped:Connect(function()
+        if v then
+            local hrp = getChar():FindFirstChild("HumanoidRootPart")
+            if hrp then
+                hrp.AssemblyLinearVelocity = Vector3.zero
             end
         end
-    end
+    end)
+end)
 
-    if AntiKB then
-        HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
-    end
-
-    if AutoSafe then
-        local part = getHighestPart()
-        if part then
-            HumanoidRootPart.CFrame = part.CFrame + Vector3.new(0,5,0)
+toggleBtn("Fly Livre (Mobile)", function(v)
+    local hrp = getChar():WaitForChild("HumanoidRootPart")
+    if v then
+        local bv = Instance.new("BodyVelocity", hrp)
+        bv.MaxForce = Vector3.new(9e9,9e9,9e9)
+        bv.Velocity = Vector3.new(0,60,0)
+        bv.Name = "FlyV2"
+    else
+        if hrp:FindFirstChild("FlyV2") then
+            hrp.FlyV2:Destroy()
         end
     end
 end)
