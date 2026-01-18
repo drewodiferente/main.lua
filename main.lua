@@ -1,34 +1,41 @@
--- Tsunami Brainrots | HUB V2 | Mobile | No Key
--- Inspired by Maru Hub (UI + Logic)
+-- Blox Fruits Hub | No Key | Mobile Friendly
+-- Inspired by Maru / Banana Hub
+-- By ChatGPT 😎
 
-if getgenv().BrainrotHubLoaded then return end
-getgenv().BrainrotHubLoaded = true
+if getgenv().BloxHubLoaded then return end
+getgenv().BloxHubLoaded = true
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalPlayer = Players.LocalPlayer
 
-local function getChar()
+-- ===================== UTIL =====================
+local function Char()
     return LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
 end
 
--- === UI LIB (leve, mobile) ===
+local function HRP()
+    return Char():WaitForChild("HumanoidRootPart")
+end
+
+-- ===================== UI =====================
 local Gui = Instance.new("ScreenGui", game.CoreGui)
-Gui.Name = "BrainrotHubV2"
+Gui.Name = "BloxHub"
 
 local Main = Instance.new("Frame", Gui)
 Main.Size = UDim2.fromScale(0.45,0.55)
 Main.Position = UDim2.fromScale(0.275,0.22)
-Main.BackgroundColor3 = Color3.fromRGB(20,20,20)
+Main.BackgroundColor3 = Color3.fromRGB(18,18,18)
 Main.Active, Main.Draggable = true, true
-Instance.new("UICorner", Main).CornerRadius = UDim.new(0,14)
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0,16)
 
 local Title = Instance.new("TextLabel", Main)
 Title.Size = UDim2.new(1,0,0,45)
-Title.Text = "🌊 Brainrot Hub V2"
-Title.TextColor3 = Color3.new(1,1,1)
+Title.Text = "🍎 Blox Fruits Hub"
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 18
+Title.TextColor3 = Color3.new(1,1,1)
 Title.BackgroundTransparency = 1
 
 local Content = Instance.new("Frame", Main)
@@ -39,67 +46,103 @@ Content.BackgroundTransparency = 1
 local UIList = Instance.new("UIListLayout", Content)
 UIList.Padding = UDim.new(0,8)
 
-local function toggleBtn(txt, callback)
-    local b = Instance.new("TextButton", Content)
-    b.Size = UDim2.new(1,-20,0,42)
-    b.Position = UDim2.new(0,10,0,0)
-    b.Text = txt.." [OFF]"
-    b.Font = Enum.Font.Gotham
-    b.TextSize = 14
-    b.TextColor3 = Color3.new(1,1,1)
-    b.BackgroundColor3 = Color3.fromRGB(35,35,35)
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0,10)
+local function Toggle(text, callback)
+    local btn = Instance.new("TextButton", Content)
+    btn.Size = UDim2.new(1,-20,0,42)
+    btn.Position = UDim2.new(0,10,0,0)
+    btn.Text = text.." [OFF]"
+    btn.Font = Enum.Font.Gotham
+    btn.TextSize = 14
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.BackgroundColor3 = Color3.fromRGB(35,35,35)
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0,10)
 
     local state = false
-    b.MouseButton1Click:Connect(function()
+    btn.MouseButton1Click:Connect(function()
         state = not state
-        b.Text = txt.." ["..(state and "ON" or "OFF").."]"
+        btn.Text = text.." ["..(state and "ON" or "OFF").."]"
         callback(state)
     end)
 end
 
--- === FUNÇÕES REAIS ===
-local AutoWin = false
-local HoverHeight = 300
-local HoverConn
+-- ===================== VARS =====================
+local AutoFarm = false
+local AutoChest = false
+local AutoCollect = false
+local KillAura = false
+local NoClip = false
 
-toggleBtn("Auto Win (Hover Seguro)", function(v)
-    AutoWin = v
-    if v then
-        HoverConn = RunService.Stepped:Connect(function()
-            local char = getChar()
-            local hrp = char:FindFirstChild("HumanoidRootPart")
-            if hrp then
-                hrp.AssemblyLinearVelocity = Vector3.zero
-                hrp.CFrame = CFrame.new(hrp.Position.X, HoverHeight, hrp.Position.Z)
-            end
-        end)
-    else
-        if HoverConn then HoverConn:Disconnect() end
-    end
+-- ===================== FEATURES =====================
+
+-- Auto Farm Mob Simples
+Toggle("Auto Farm (Basic)", function(v)
+    AutoFarm = v
+    task.spawn(function()
+        while AutoFarm do
+            pcall(function()
+                for _,mob in pairs(workspace.Enemies:GetChildren()) do
+                    if mob:FindFirstChild("HumanoidRootPart") and mob.Humanoid.Health > 0 then
+                        HRP().CFrame = mob.HumanoidRootPart.CFrame * CFrame.new(0,0,3)
+                        ReplicatedStorage.Remotes.CommF_:InvokeServer("Attack")
+                    end
+                end
+            end)
+            task.wait()
+        end
+    end)
 end)
 
-toggleBtn("Anti Knockback REAL", function(v)
+-- Kill Aura
+Toggle("Kill Aura", function(v)
+    KillAura = v
     RunService.Stepped:Connect(function()
-        if v then
-            local hrp = getChar():FindFirstChild("HumanoidRootPart")
-            if hrp then
-                hrp.AssemblyLinearVelocity = Vector3.zero
+        if KillAura then
+            ReplicatedStorage.Remotes.CommF_:InvokeServer("Attack")
+        end
+    end)
+end)
+
+-- Auto Chest
+Toggle("Auto Chest", function(v)
+    AutoChest = v
+    task.spawn(function()
+        while AutoChest do
+            for _,v in pairs(workspace:GetDescendants()) do
+                if v.Name:lower():find("chest") and v:IsA("Model") then
+                    HRP().CFrame = v:GetModelCFrame()
+                    task.wait(0.5)
+                end
+            end
+            task.wait(1)
+        end
+    end)
+end)
+
+-- Auto Collect Drops
+Toggle("Auto Collect Drops", function(v)
+    AutoCollect = v
+    RunService.Stepped:Connect(function()
+        if AutoCollect then
+            for _,v in pairs(workspace:GetDescendants()) do
+                if v:IsA("Tool") and v:FindFirstChild("Handle") then
+                    HRP().CFrame = v.Handle.CFrame
+                end
             end
         end
     end)
 end)
 
-toggleBtn("Fly Livre (Mobile)", function(v)
-    local hrp = getChar():WaitForChild("HumanoidRootPart")
-    if v then
-        local bv = Instance.new("BodyVelocity", hrp)
-        bv.MaxForce = Vector3.new(9e9,9e9,9e9)
-        bv.Velocity = Vector3.new(0,60,0)
-        bv.Name = "FlyV2"
-    else
-        if hrp:FindFirstChild("FlyV2") then
-            hrp.FlyV2:Destroy()
+-- No Clip
+Toggle("No Clip", function(v)
+    NoClip = v
+end)
+
+RunService.Stepped:Connect(function()
+    if NoClip then
+        for _,v in pairs(Char():GetDescendants()) do
+            if v:IsA("BasePart") then
+                v.CanCollide = false
+            end
         end
     end
 end)
